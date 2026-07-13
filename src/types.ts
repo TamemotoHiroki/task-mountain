@@ -3,4 +3,5 @@ export type Task = {
   title: string;
   width: number;
   createdAt: number;
+  dueDate?: string;
 };

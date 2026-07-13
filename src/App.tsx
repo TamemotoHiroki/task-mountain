@@ -3,6 +3,50 @@ import type { Task } from './types'
 
 const STORAGE_KEY = 'tasks'
 
+const colorOf = (t: Task) => {
+  if (!t.dueDate) return 'bg-slate-700'
+  const days = daysUntilDue(t.dueDate)
+  if (days < 1) return 'bg-red-600'
+  if (days < 3) return 'bg-amber-600'
+  return 'bg-slate-700'
+}
+
+function daysUntilDue(dueDate: string): number {
+  const [year, month, day] = dueDate.split('-').map(Number)
+  const due = new Date(year, month - 1, day)
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return (due.getTime() - today.getTime()) / 86400000
+}
+
+function formatDueDate(dueDate: string): string {
+  const [year, month, day] = dueDate.split('-')
+  return `${year}/${month}/${day}`
+}
+
+function parseDueDateInput(input: string): string | undefined {
+  const trimmed = input.trim()
+  if (!trimmed) return undefined
+
+  const match = trimmed.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/)
+  if (!match) return undefined
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return undefined
+  }
+
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 function randomWidth(): number {
   return Math.floor(Math.random() * 31) + 20
 }
@@ -21,7 +65,8 @@ function loadTasks(): Task[] {
         typeof item.id === 'string' &&
         typeof item.title === 'string' &&
         typeof item.width === 'number' &&
-        typeof item.createdAt === 'number',
+        typeof item.createdAt === 'number' &&
+        (item.dueDate === undefined || typeof item.dueDate === 'string'),
     )
   } catch {
     return []
@@ -80,6 +125,7 @@ function Celebration() {
 function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [title, setTitle] = useState('')
+  const [dueDateInput, setDueDateInput] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [celebrate, setCelebrate] = useState(false)
@@ -114,15 +160,19 @@ function App() {
     const trimmed = title.trim()
     if (!trimmed) return
 
+    const parsedDueDate = parseDueDateInput(dueDateInput)
+
     const task: Task = {
       id: crypto.randomUUID(),
       title: trimmed,
       width: randomWidth(),
       createdAt: Date.now(),
+      ...(parsedDueDate ? { dueDate: parsedDueDate } : {}),
     }
     setTasks((prev) => [...prev, task])
     setCelebrate(false)
     setTitle('')
+    setDueDateInput('')
   }
 
   const handleComplete = () => {
@@ -152,7 +202,16 @@ function App() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="タスクを入力"
-          className="flex-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none"
+        />
+        <input
+          type="text"
+          value={dueDateInput}
+          onChange={(e) => setDueDateInput(e.target.value)}
+          placeholder="yyyy/mm/dd"
+          aria-label="締切"
+          inputMode="numeric"
+          className="w-36 shrink-0 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-2 text-zinc-300/50 placeholder:text-zinc-400/40 focus:border-zinc-500 focus:outline-none"
         />
         <button
           type="submit"
@@ -165,7 +224,14 @@ function App() {
 
       {selectedTask && (
         <div className="mx-auto mt-8 flex w-full max-w-md items-center justify-between gap-4 rounded-md border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="truncate text-zinc-100">{selectedTask.title}</p>
+          <div className="flex min-w-0 flex-1 items-baseline gap-3">
+            <p className="truncate text-zinc-100">{selectedTask.title}</p>
+            {selectedTask.dueDate && (
+              <span className="shrink-0 text-sm text-zinc-400/50">
+                {formatDueDate(selectedTask.dueDate)}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleComplete}
@@ -192,10 +258,10 @@ function App() {
                 title={task.title}
                 onClick={() => setSelectedId(task.id)}
                 style={{ width: task.width }}
-                className={`h-3 shrink-0 cursor-pointer rounded-sm transition-all duration-300 hover:bg-zinc-500 ${
+                className={`h-3 shrink-0 cursor-pointer rounded-sm transition-all duration-300 hover:brightness-125 ${
                   task.id === selectedId
-                    ? 'bg-zinc-400 ring-1 ring-zinc-300'
-                    : 'bg-zinc-600'
+                    ? `${colorOf(task)} ring-1 ring-zinc-300`
+                    : colorOf(task)
                 }`}
               />
             ))}
