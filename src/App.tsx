@@ -47,6 +47,13 @@ function parseDueDateInput(input: string): string | undefined {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
+function formatDueDateInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8)
+  if (digits.length <= 4) return digits
+  if (digits.length <= 6) return `${digits.slice(0, 4)}/${digits.slice(4)}`
+  return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6)}`
+}
+
 function randomWidth(): number {
   return Math.floor(Math.random() * 31) + 20
 }
@@ -181,6 +188,10 @@ function App() {
     setSelectedId(null)
   }
 
+  const handleSelectTask = (id: string) => {
+    setSelectedId((current) => (current === id ? null : id))
+  }
+
   const trimmedTitle = title.trim()
   const canAdd = trimmedTitle.length > 0
   const selectedTask = tasks.find((task) => task.id === selectedId) ?? null
@@ -204,15 +215,25 @@ function App() {
           placeholder="タスクを入力"
           className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none"
         />
-        <input
-          type="text"
-          value={dueDateInput}
-          onChange={(e) => setDueDateInput(e.target.value)}
-          placeholder="yyyy/mm/dd"
-          aria-label="締切"
-          inputMode="numeric"
-          className="w-36 shrink-0 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-2 text-zinc-300/50 placeholder:text-zinc-400/40 focus:border-zinc-500 focus:outline-none"
-        />
+        <div className="relative shrink-0">
+          <input
+            type="text"
+            value={dueDateInput}
+            onChange={(e) => setDueDateInput(formatDueDateInput(e.target.value))}
+            aria-label="締切"
+            inputMode="numeric"
+            maxLength={10}
+            className="w-36 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-2 text-zinc-300/70 focus:border-zinc-500 focus:outline-none"
+          />
+          {!dueDateInput && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 flex items-center px-2 text-sm text-zinc-400/40"
+            >
+              yyyy/mm/dd
+            </span>
+          )}
+        </div>
         <button
           type="submit"
           disabled={!canAdd}
@@ -232,13 +253,23 @@ function App() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleComplete}
-            className="shrink-0 rounded-md bg-zinc-700 px-4 py-1.5 text-sm text-zinc-100 transition-colors hover:bg-zinc-600"
-          >
-            完了
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedId(null)}
+              aria-label="閉じる"
+              className="rounded-md px-2 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+            >
+              閉じる
+            </button>
+            <button
+              type="button"
+              onClick={handleComplete}
+              className="rounded-md bg-zinc-700 px-4 py-1.5 text-sm text-zinc-100 transition-colors hover:bg-zinc-600"
+            >
+              完了
+            </button>
+          </div>
         </div>
       )}
 
@@ -256,7 +287,7 @@ function App() {
                 key={task.id}
                 type="button"
                 title={task.title}
-                onClick={() => setSelectedId(task.id)}
+                onClick={() => handleSelectTask(task.id)}
                 style={{ width: task.width }}
                 className={`h-3 shrink-0 cursor-pointer rounded-sm transition-all duration-300 hover:brightness-125 ${
                   task.id === selectedId
